@@ -20,7 +20,6 @@ import {
   Search,
   Calendar,
   MapPin,
-  RotateCcw,
   Menu,
   X,
   TrendingUp,
@@ -60,159 +59,14 @@ const normalizeText = (str) =>
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
 
-const createInitialAkatuEvent = () => ({
-  id: 'akatu-2026-11-20',
-  name: 'Akatu Villa — 20/11/2026',
-  date: '2026-11-20',
-  venue: 'Akatu Villa',
-  status: 'Em Conferência',
-  publicCount: 493,
-  dreInputs: {
-    centralEventos: 0.0,
-    taxaSistema: 1302.76,
-    estorno: 0.0,
-    valorRecebidoAkatu: 13246.95,
-  },
-  cashiers: [
-    { id: 'c1', name: 'Amanda - Portaria', debito: 320.0, credito: 40.0, pix: 85.0, dinheiro: 90.0, sistema: 535.0 },
-    { id: 'c2', name: 'Liliane - Portaria', debito: 550.0, credito: 315.0, pix: 230.0, dinheiro: 335.0, sistema: 1430.0 },
-    { id: 'c3', name: 'Gaby', debito: 2227.3, credito: 1936.7, pix: 1099.9, dinheiro: 228.0, sistema: 5491.9 },
-    { id: 'c4', name: 'Luis', debito: 2771.4, credito: 926.9, pix: 441.8, dinheiro: 28.0, sistema: 4168.1 },
-    { id: 'c5', name: 'Debora', debito: 2185.8, credito: 1223.0, pix: 1241.2, dinheiro: 417.0, sistema: 5067.0 },
-    { id: 'c6', name: 'Anna Luiza', debito: 1847.8, credito: 1904.1, pix: 515.7, dinheiro: 114.0, sistema: 4381.6 },
-    { id: 'c7', name: 'Iolanda', debito: 1846.64, credito: 1239.33, pix: 939.43, dinheiro: 127.0, sistema: 4152.4 },
-    { id: 'c8', name: 'Ana Carolina', debito: 2309.3, credito: 1733.6, pix: 1032.8, dinheiro: 60.0, sistema: 5135.7 },
-    { id: 'c9', name: 'Milena', debito: 2065.13, credito: 981.7, pix: 1898.17, dinheiro: 485.0, sistema: 5430.0 },
-    { id: 'c10', name: 'Fixo', debito: 232.6, credito: 82.0, pix: 0.0, dinheiro: 0.0, sistema: 314.6 },
-    { id: 'c11', name: 'Produção', debito: 424.0, credito: 60.0, pix: 0.0, dinheiro: 0.0, sistema: 484.0 },
-  ],
-  beverages: [
-    { id: 'b1', name: 'Água', qty: 82, unitPrice: 0.99 },
-    { id: 'b2', name: 'Água com Gás', qty: 41, unitPrice: 1.65 },
-    { id: 'b3', name: 'Água Tônica', qty: 3, unitPrice: 3.19 },
-    { id: 'b4', name: 'Água de coco', qty: 8, unitPrice: 3.69 },
-    { id: 'b5', name: 'Gelo de Coco', qty: 3, unitPrice: 2.0 },
-    { id: 'b6', name: 'Refrigerante', qty: 43, unitPrice: 3.69 },
-    { id: 'b7', name: 'Suco', qty: 15, unitPrice: 3.89 },
-    { id: 'b8', name: 'Red Bull', qty: 50, unitPrice: 7.5 },
-    { id: 'b9', name: 'St.Pierre', qty: 0, unitPrice: 4.09 },
-    { id: 'b10', name: 'Heineken', qty: 191, unitPrice: 6.19 },
-    { id: 'b11', name: 'Heineken Zero', qty: 11, unitPrice: 6.19 },
-    { id: 'b12', name: 'Petra', qty: 23, unitPrice: 4.17 },
-    { id: 'b13', name: 'Xeque mate', qty: 18, unitPrice: 6.99 },
-    { id: 'b14', name: 'Balde Heineken', qty: 88, unitPrice: 61.9 },
-    { id: 'b15', name: 'Balde Heineken Zero', qty: 3, unitPrice: 61.9 },
-    { id: 'b16', name: 'Balde Petra', qty: 9, unitPrice: 41.7 },
-    { id: 'b17', name: 'Balde Xeque mate', qty: 3, unitPrice: 33.45 },
-    { id: 'b18', name: 'Combo Red Bull 3 unid', qty: 19, unitPrice: 22.5 },
-    { id: 'b19', name: 'Smirnoff 1L', qty: 0, unitPrice: 37.0 },
-    { id: 'b20', name: 'Absolut', qty: 0, unitPrice: 89.0 },
-    { id: 'b21', name: 'Red Label', qty: 1, unitPrice: 89.9 },
-    { id: 'b22', name: 'Black Label', qty: 2, unitPrice: 179.99 },
-    { id: 'b23', name: 'Gold Label', qty: 0, unitPrice: 289.0 },
-    { id: 'b24', name: 'Ciroc+Red Bull', qty: 2, unitPrice: 210.0 },
-    { id: 'b25', name: 'Tanqueray', qty: 7, unitPrice: 99.9 },
-    { id: 'b26', name: 'Total Red Bull combos', qty: 48, unitPrice: 7.5 },
-    { id: 'b27', name: 'Total Gelo de Coco combos', qty: 14, unitPrice: 2.0 },
-    { id: 'b28', name: 'Drink Gin Tropical', qty: 34, unitPrice: 18.45 },
-    { id: 'b29', name: 'Drink Gin Tonica', qty: 1, unitPrice: 18.45 },
-    { id: 'b30', name: 'Drink Melancita', qty: 10, unitPrice: 18.45 },
-    { id: 'b31', name: 'Drink Caipirinha', qty: 50, unitPrice: 13.45 },
-    { id: 'b32', name: 'Drink Caipivodka', qty: 11, unitPrice: 15.45 },
-    { id: 'b33', name: 'Drink Caipmaracuja', qty: 14, unitPrice: 19.95 },
-    { id: 'b34', name: 'Dose Campari', qty: 3, unitPrice: 12.5 },
-    { id: 'b35', name: 'Chop 300ml', qty: 12, unitPrice: 3.75 },
-    { id: 'b36', name: 'Chop 500ml', qty: 9, unitPrice: 6.25 },
-    { id: 'b37', name: 'Chopp 300ml Rodada Dupla', qty: 101, unitPrice: 7.5 },
-  ],
-  foods: [
-    { id: 'f1', name: 'Porção de Fritas', qty: 5, unitPrice: 15.0 },
-    { id: 'f2', name: 'Porção de Fritas com Cheddar e Bacon', qty: 19, unitPrice: 17.5 },
-    { id: 'f3', name: 'Frango Passarinho com Fritas', qty: 0, unitPrice: 29.5 },
-    { id: 'f4', name: 'Picanha com Fritas', qty: 0, unitPrice: 64.95 },
-    { id: 'f5', name: 'Filé de Frango com Fritas', qty: 4, unitPrice: 29.5 },
-    { id: 'f6', name: 'Filé com Fritas', qty: 5, unitPrice: 44.95 },
-    { id: 'f7', name: 'Filé de Tilápia com Fritas', qty: 4, unitPrice: 44.95 },
-    { id: 'f8', name: 'Lombo com Fritas', qty: 1, unitPrice: 34.95 },
-    { id: 'f9', name: 'Torresmo de Barriga', qty: 0, unitPrice: 29.95 },
-    { id: 'f10', name: 'Bolinho de Costela', qty: 4, unitPrice: 20.0 },
-  ],
-  staff: [
-    { id: 's1', name: 'Atendente Balcão', qty: 3, unitPrice: 150.0 },
-    { id: 's2', name: 'Coordenação Bar - Diego', qty: 1, unitPrice: 150.0 },
-    { id: 's3', name: 'Montagem Bar', qty: 1, unitPrice: 300.0 },
-    { id: 's4', name: 'Drink Sergio', qty: 1, unitPrice: 150.0 },
-    { id: 's5', name: 'Drink Jean', qty: 1, unitPrice: 150.0 },
-    { id: 's6', name: 'Cozinha', qty: 2, unitPrice: 150.0 },
-    { id: 's7', name: 'Caixa volante', qty: 7, unitPrice: 130.0 },
-    { id: 's8', name: 'Caixa fixo', qty: 1, unitPrice: 150.0 },
-    { id: 's9', name: 'Comissão de caixa', qty: 1, unitPrice: 320.0 },
-    { id: 's10', name: 'Financeiro', qty: 1, unitPrice: 350.0 },
-    { id: 's11', name: 'Limpeza Evento - Ariane e Luis', qty: 2, unitPrice: 150.0 },
-    { id: 's12', name: 'Limpeza Evento - Vanice e Fabiano', qty: 2, unitPrice: 180.0 },
-    { id: 's13', name: 'Limpeza Pós evento - Vanice', qty: 1, unitPrice: 150.0 },
-    { id: 's14', name: 'P2', qty: 1, unitPrice: 300.0 },
-    { id: 's15', name: 'Seguranças', qty: 7, unitPrice: 170.0 },
-    { id: 's16', name: 'Bombeiro Civil', qty: 1, unitPrice: 170.0 },
-    { id: 's17', name: 'Portaria', qty: 2, unitPrice: 150.0 },
-    { id: 's18', name: 'Hoster - Kathellen', qty: 1, unitPrice: 150.0 },
-  ],
-  generalCosts: [
-    { id: 'g1', name: 'Aluguel Máquinas/Sistema', qty: 1, unitPrice: 150.0 },
-    { id: 'g2', name: 'Lanche Funcionários', qty: 1, unitPrice: 400.0 },
-    { id: 'g3', name: 'Caixa Térmica', qty: 1, unitPrice: 100.0 },
-    { id: 'g4', name: 'Gelo Cubo', qty: 26, unitPrice: 5.0 },
-    { id: 'g5', name: 'Gelo Escama', qty: 25, unitPrice: 11.0 },
-    { id: 'g6', name: 'Aluguel Espaço', qty: 1, unitPrice: 6000.0 },
-    { id: 'g7', name: 'Tráfego Pago', qty: 1, unitPrice: 650.0 },
-    { id: 'g8', name: 'Designer Flyer', qty: 0, unitPrice: 150.0 },
-    { id: 'g9', name: 'Balão', qty: 7, unitPrice: 25.0 },
-    { id: 'g10', name: 'Caçamba/Carroça', qty: 1, unitPrice: 150.0 },
-  ],
-  attractions: [
-    { id: 'a1', name: 'DJ', qty: 1, unitPrice: 350.0 },
-    { id: 'a2', name: 'Som', qty: 1, unitPrice: 1500.0 },
-  ],
-  promoters: [
-    { id: 'p1', name: 'Promoter Mazeo', percent: 1.0 },
-    { id: 'p2', name: 'Promoter Renatinho', percent: 0.5 },
-    { id: 'p3', name: 'Promoter Bruno', percent: 0.5 },
-    { id: 'p4', name: 'Promoter Marcelo', percent: 0.5 },
-    { id: 'p5', name: 'Promoter Wesley', percent: 0.5 },
-  ],
-  production: [
-    { id: 'pr1', beneficiary: 'DJ', item: 'Red Bull', qty: 2, unitPrice: 7.5 },
-    { id: 'pr2', beneficiary: 'DJ', item: 'Água', qty: 1, unitPrice: 1.65 },
-    { id: 'pr3', beneficiary: 'DJ', item: 'Água com gás', qty: 2, unitPrice: 0.99 },
-    { id: 'pr4', beneficiary: 'Serginho Peixe', item: 'Água', qty: 11, unitPrice: 0.99 },
-    { id: 'pr5', beneficiary: 'Serginho Peixe', item: 'Refrigerante', qty: 7, unitPrice: 3.69 },
-    { id: 'pr6', beneficiary: 'Serginho Peixe', item: 'Heineken', qty: 5, unitPrice: 6.19 },
-    { id: 'pr7', beneficiary: 'Mazeo', item: 'Refrigerante', qty: 1, unitPrice: 3.69 },
-    { id: 'pr8', beneficiary: 'Mazeo', item: 'Água', qty: 1, unitPrice: 0.99 },
-    { id: 'pr9', beneficiary: 'Promoter (Renatinho)', item: 'Combo Black Label', qty: 1, unitPrice: 209.99 },
-    { id: 'pr10', beneficiary: 'Promoter (Renatinho)', item: 'Água com gás', qty: 2, unitPrice: 1.65 },
-    { id: 'pr11', beneficiary: 'Promoter (Renatinho)', item: 'Água de Coco', qty: 5, unitPrice: 3.89 },
-    { id: 'pr12', beneficiary: 'Aniversariantes/Divulgadores', item: 'Caipirinha - Aniversariantes', qty: 8, unitPrice: 13.45 },
-    { id: 'pr13', beneficiary: 'Aniversariantes/Divulgadores', item: 'Drink Divulgador - Caipirinha', qty: 1, unitPrice: 13.45 },
-  ],
-  halfPriceConsumption: [
-    { id: 'h1', person: 'Marcelo', item: 'Combinho Red Bull', paymentMethod: 'Débito', qty: 1, unitPrice: 27.5, authorizedBy: 'Produção' },
-    { id: 'h2', person: 'Wesley', item: 'Refrigerante', paymentMethod: 'Débito', qty: 2, unitPrice: 4.0, authorizedBy: 'Produção' },
-    { id: 'h3', person: 'Wesley', item: 'Água', paymentMethod: 'Débito', qty: 2, unitPrice: 2.5, authorizedBy: 'Produção' },
-    { id: 'h4', person: 'Bruno', item: 'Combo Ciroc', paymentMethod: 'Débito', qty: 1, unitPrice: 255.0, authorizedBy: 'Produção' },
-    { id: 'h5', person: 'Bruno', item: 'Água com Gás', paymentMethod: 'Débito', qty: 2, unitPrice: 3.0, authorizedBy: 'Produção' },
-    { id: 'h6', person: 'Bruno', item: 'Água de Coco', paymentMethod: 'Débito', qty: 5, unitPrice: 5.0, authorizedBy: 'Produção' },
-    { id: 'h7', person: 'Pacheco', item: 'Red Bull', paymentMethod: 'Débito', qty: 1, unitPrice: 27.5, authorizedBy: 'Produção' },
-  ],
-  checklist: [
-    { id: 'chk1', label: 'Conferência de caixas zerada (Débito + Crédito + Pix + Dinheiro = Sistema)', done: true },
-    { id: 'chk2', label: 'Relatório do PDV conferido com consumo de Bebidas e Alimentação', done: true },
-    { id: 'chk3', label: 'Lista de freelancers, diárias e comissões de caixa validadas', done: false },
-    { id: 'chk4', label: 'Consumo de produção, artistas e aniversariantes conferido (preços vs catálogo)', done: false },
-    { id: 'chk5', label: 'Autorizações de consumo 50% validadas pela Produção', done: true },
-    { id: 'chk6', label: 'DRE revisado e repasse financeiro aprovado com o sócio/casa', done: false },
-  ],
-});
+const createDefaultChecklist = () => [
+  { id: uid(), label: 'Conferência de caixas zerada (Débito + Crédito + Pix + Dinheiro = Sistema)', done: false },
+  { id: uid(), label: 'Relatório do PDV conferido com consumo de Bebidas e Alimentação', done: false },
+  { id: uid(), label: 'Lista de freelancers, diárias e comissões de caixa validadas', done: false },
+  { id: uid(), label: 'Consumo de produção, artistas e aniversariantes conferido (preços vs catálogo)', done: false },
+  { id: uid(), label: 'Autorizações de consumo 50% validadas pela Produção', done: false },
+  { id: uid(), label: 'DRE revisado e repasse financeiro aprovado com o sócio/casa', done: false },
+];
 
 function computeEventMetrics(event) {
   let totalDebito = 0;
@@ -347,15 +201,15 @@ function computeEventMetrics(event) {
 }
 
 function ConteudoEventosSemanais() {
+  const [storageKey, setStorageKey] = useState(null);
   const [events, setEvents] = useState([]);
   const [hydrated, setHydrated] = useState(false);
 
   const [activeEventId, setActiveEventId] = useState('');
   const [activeTab, setActiveTab] = useState('dre');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [storageKey, setStorageKey] = useState(null);
+
   const [newEventModalOpen, setNewEventModalOpen] = useState(false);
-  const [resetModalOpen, setResetModalOpen] = useState(false);
   const [editEventModalOpen, setEditEventModalOpen] = useState(false);
   const [deleteEventModalOpen, setDeleteEventModalOpen] = useState(false);
   const [editEventForm, setEditEventForm] = useState({ name: '', date: '', venue: '' });
@@ -367,15 +221,17 @@ function ConteudoEventosSemanais() {
     venue: '',
     cloneStructure: true,
   });
+
   const [importedExcel, setImportedExcel] = useState(null);
   const [importedFileName, setImportedFileName] = useState('');
+  const [isAnalyzingExcel, setIsAnalyzingExcel] = useState(false);
 
   const [catalogSubTab, setCatalogSubTab] = useState('beverages');
   const [catalogSearch, setCatalogSearch] = useState('');
   const [onlyConsumed, setOnlyConsumed] = useState(false);
   const [prodSubTab, setProdSubTab] = useState('production');
 
- useEffect(() => {
+  useEffect(() => {
     setNewEventForm((f) => ({ ...f, date: new Date().toISOString().slice(0, 10) }));
 
     async function carregarPorUsuario() {
@@ -421,6 +277,11 @@ function ConteudoEventosSemanais() {
     }
   }, [events, hydrated, storageKey]);
 
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
   const activeEvent = useMemo(
     () => events.find((e) => e.id === activeEventId) || events[0] || null,
     [events, activeEventId]
@@ -437,156 +298,75 @@ function ConteudoEventosSemanais() {
       prev.map((ev) => (ev.id === activeEvent.id ? (typeof updater === 'function' ? updater(ev) : updater) : ev))
     );
   };
-const parseNumber = (val) => {
-    if (typeof val === 'number') return val;
-    if (!val) return 0;
-    const cleaned = String(val).replace(/R\$\s?/gi, '').replace(/\./g, '').replace(',', '.').trim();
-    return parseFloat(cleaned) || 0;
-  };
 
   const handleImportExcel = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setIsAnalyzingExcel(true);
     try {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: 'array' });
 
-      const parsed = {
-        cashiers: [],
-        beverages: [],
-        foods: [],
-        staff: [],
-        generalCosts: [],
-        attractions: [],
-        promoters: [],
-        production: [],
-        halfPriceConsumption: [],
-      };
-
-      workbook.SheetNames.forEach((sheetName) => {
+      const sheetsText = workbook.SheetNames.map((sheetName) => {
         const sheet = workbook.Sheets[sheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-        const normSheet = normalizeText(sheetName);
+        const csv = XLSX.utils.sheet_to_csv(sheet, { blankrows: false });
+        return `=== ABA: ${sheetName} ===\n${csv}`;
+      }).join('\n\n');
 
-        // 1. Leitura por abas nomeadas (Excel multi-abas)
-        if (normSheet.includes('caixa')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0]) {
-              parsed.cashiers.push({
-                id: uid(),
-                name: String(r[0]),
-                debito: parseNumber(r[1]),
-                credito: parseNumber(r[2]),
-                pix: parseNumber(r[3]),
-                dinheiro: parseNumber(r[4]),
-                sistema: parseNumber(r[6] || r[5]),
-              });
-            }
-          });
-          return;
-        }
-
-        if (normSheet.includes('bebida')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0]) parsed.beverages.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          });
-          return;
-        }
-
-        if (normSheet.includes('aliment') || normSheet.includes('comida') || normSheet.includes('cozinha')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0]) parsed.foods.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          });
-          return;
-        }
-
-        if (normSheet.includes('equipe') || normSheet.includes('mao de obra') || normSheet.includes('freelancer')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0]) parsed.staff.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          });
-          return;
-        }
-
-        if (normSheet.includes('geral') || normSheet.includes('estrutura')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0]) parsed.generalCosts.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          });
-          return;
-        }
-
-        if (normSheet.includes('atraca')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0]) parsed.attractions.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          });
-          return;
-        }
-
-        if (normSheet.includes('promoter')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0]) parsed.promoters.push({ id: uid(), name: String(r[0]), percent: parseNumber(r[1]) });
-          });
-          return;
-        }
-
-        if (normSheet.includes('produc')) {
-          rows.slice(1).forEach((r) => {
-            if (r[0] && r[1]) {
-              parsed.production.push({ id: uid(), beneficiary: String(r[0]), item: String(r[1]), qty: parseNumber(r[2]), unitPrice: parseNumber(r[3]) });
-            }
-          });
-          return;
-        }
-
-        // 2. Fallback: leitura de planilha única com seções (ex: CSV/Excel exportado pelo sistema)
-        let currentSection = '';
-        rows.forEach((r) => {
-          const first = normalizeText(String(r[0] || ''));
-          if (!first) return;
-          if (first.includes('conferencia de caixas')) { currentSection = 'cashiers'; return; }
-          if (first.includes('consumo bebidas')) { currentSection = 'beverages'; return; }
-          if (first.includes('consumo alimentacao')) { currentSection = 'foods'; return; }
-          if (first.includes('mao de obra')) { currentSection = 'staff'; return; }
-          if (first.includes('custos gerais')) { currentSection = 'generalCosts'; return; }
-          if (first.includes('producao & aniversarios')) { currentSection = 'production'; return; }
-          if (first.includes('consumo 50%')) { currentSection = 'halfPrice'; return; }
-          if (['operador', 'produto', 'funcao', 'item', 'beneficiario', 'pessoa'].includes(first)) return;
-
-          if (currentSection === 'cashiers') {
-            parsed.cashiers.push({ id: uid(), name: String(r[0]), debito: parseNumber(r[1]), credito: parseNumber(r[2]), pix: parseNumber(r[3]), dinheiro: parseNumber(r[4]), sistema: parseNumber(r[6] || r[5]) });
-          } else if (currentSection === 'beverages') {
-            parsed.beverages.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          } else if (currentSection === 'foods') {
-            parsed.foods.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          } else if (currentSection === 'staff') {
-            parsed.staff.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          } else if (currentSection === 'generalCosts') {
-            parsed.generalCosts.push({ id: uid(), name: String(r[0]), qty: parseNumber(r[1]), unitPrice: parseNumber(r[2]) });
-          } else if (currentSection === 'production' && r[1]) {
-            parsed.production.push({ id: uid(), beneficiary: String(r[0]), item: String(r[1]), qty: parseNumber(r[2]), unitPrice: parseNumber(r[3]) });
-          } else if (currentSection === 'halfPrice' && r[1]) {
-            parsed.halfPriceConsumption.push({ id: uid(), person: String(r[0]), item: String(r[1]), paymentMethod: String(r[2] || 'Débito'), qty: parseNumber(r[3]), unitPrice: parseNumber(r[4]), authorizedBy: String(r[6] || 'Produção') });
-          }
-        });
+      const res = await fetch('/api/importar-planilha', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheetsText, fileName: file.name }),
       });
+
+      const json = await res.json();
+      if (!res.ok || !json.data) {
+        throw new Error(json.error || 'Erro ao analisar planilha');
+      }
+
+      const d = json.data;
+      const withIds = (arr) => (Array.isArray(arr) ? arr.map((item) => ({ ...item, id: uid() })) : []);
+
+      const parsed = {
+        publicCount: Number(d.publicCount) || 0,
+        dreInputs: {
+          centralEventos: Number(d.dreInputs?.centralEventos) || 0,
+          taxaSistema: Number(d.dreInputs?.taxaSistema) || 0,
+          estorno: Number(d.dreInputs?.estorno) || 0,
+          valorRecebidoAkatu: Number(d.dreInputs?.valorRecebidoAkatu) || 0,
+        },
+        cashiers: withIds(d.cashiers),
+        beverages: withIds(d.beverages),
+        foods: withIds(d.foods),
+        staff: withIds(d.staff),
+        generalCosts: withIds(d.generalCosts),
+        attractions: withIds(d.attractions),
+        promoters: withIds(d.promoters),
+        production: withIds(d.production),
+        halfPriceConsumption: withIds(d.halfPriceConsumption),
+      };
 
       setImportedExcel(parsed);
       setImportedFileName(file.name);
 
-      // Preenche o nome da edição automaticamente se estiver vazio
-      if (!newEventForm.name.trim()) {
-        const cleanName = file.name.replace(/\.(xlsx|xls|csv)$/i, '');
-        setNewEventForm((f) => ({ ...f, name: cleanName }));
-      }
+      setNewEventForm((f) => ({
+        ...f,
+        name: f.name.trim() || d.name || file.name.replace(/\.(xlsx|xls|csv)$/i, ''),
+        date: d.date || f.date,
+        venue: d.venue || f.venue,
+      }));
 
-      showToast(`Planilha "${file.name}" carregada com sucesso!`);
+      showToast(`Planilha "${file.name}" analisada e mapeada com sucesso!`);
     } catch (err) {
       console.error(err);
-      showToast('Erro ao ler a planilha. Verifique se é um arquivo Excel/CSV válido.', 'error');
+      showToast(err.message || 'Erro ao analisar a planilha.', 'error');
     } finally {
+      setIsAnalyzingExcel(false);
       e.target.value = '';
     }
   };
+
   const handleCreateWeeklyEvent = (e) => {
     e.preventDefault();
     if (!newEventForm.name.trim()) {
@@ -634,9 +414,17 @@ const parseNumber = (val) => {
           promoters: [],
           production: [],
           halfPriceConsumption: [],
-          checklist: createInitialAkatuEvent().checklist.map((chk) => ({ ...chk, id: uid(), done: false })),
+          checklist: createDefaultChecklist(),
         };
-if (importedExcel) {
+
+    if (importedExcel) {
+      if (importedExcel.publicCount) createdEvent.publicCount = importedExcel.publicCount;
+      if (importedExcel.dreInputs) {
+        createdEvent.dreInputs = {
+          ...createdEvent.dreInputs,
+          ...importedExcel.dreInputs,
+        };
+      }
       if (importedExcel.cashiers.length) createdEvent.cashiers = importedExcel.cashiers;
       if (importedExcel.beverages.length) createdEvent.beverages = importedExcel.beverages;
       if (importedExcel.foods.length) createdEvent.foods = importedExcel.foods;
@@ -647,6 +435,7 @@ if (importedExcel) {
       if (importedExcel.production.length) createdEvent.production = importedExcel.production;
       if (importedExcel.halfPriceConsumption.length) createdEvent.halfPriceConsumption = importedExcel.halfPriceConsumption;
     }
+
     setEvents((prev) => [createdEvent, ...prev]);
     setActiveEventId(newId);
     setNewEventModalOpen(false);
@@ -655,23 +444,17 @@ if (importedExcel) {
     setNewEventForm({
       name: '',
       date: new Date().toISOString().slice(0, 10),
-      venue: base?.venue || 'Local do Evento',
+      venue: base?.venue || '',
       cloneStructure: true,
     });
     setActiveTab('dre');
     showToast(
-      newEventForm.cloneStructure && base
+      importedExcel
+        ? `Edição "${createdEvent.name}" criada com os dados da planilha!`
+        : newEventForm.cloneStructure && base
         ? `Edição "${createdEvent.name}" criada com catálogo e equipe clonados!`
         : `Edição "${createdEvent.name}" criada em branco.`
     );
-  };
-
-  const handleResetDemo = () => {
-    const fresh = createInitialAkatuEvent();
-    setEvents([fresh]);
-    setActiveEventId(fresh.id);
-    setResetModalOpen(false);
-    showToast('Dados restaurados para o fechamento oficial Akatu Villa (20/11/2026).');
   };
 
   const openEditEventModal = () => {
@@ -1840,11 +1623,11 @@ if (importedExcel) {
       <aside className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-slate-900 text-slate-100 flex flex-col shrink-0 transition-transform duration-200 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="px-5 py-5 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-           <img
-  src="/icon.png"
-  alt="MEU EVENTO"
-  className="w-9 h-9 object-contain shrink-0"
-/>
+            <img
+              src="/icon.png"
+              alt="MEU EVENTO"
+              className="w-9 h-9 object-contain shrink-0"
+            />
             <div>
               <div className="font-bold text-base tracking-tight leading-none">Eventos Semanais</div>
               <div className="text-[11px] text-slate-400 mt-1">MEU EVENTO • Fechamento</div>
@@ -1879,8 +1662,12 @@ if (importedExcel) {
           </select>
           <button
             onClick={() => {
+              setImportedExcel(null);
+              setImportedFileName('');
               setNewEventForm((f) => ({
                 ...f,
+                name: '',
+                date: new Date().toISOString().slice(0, 10),
                 venue: activeEvent?.venue || '',
                 cloneStructure: Boolean(activeEvent),
               }));
@@ -1908,8 +1695,8 @@ if (importedExcel) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800 space-y-2">
-                   <div className="text-[11px] text-center text-slate-500">Salvamento automático ativo</div>
+        <div className="p-4 border-t border-slate-800">
+          <div className="text-[11px] text-center text-slate-500">Salvamento automático ativo</div>
         </div>
       </aside>
 
@@ -2007,13 +1794,15 @@ if (importedExcel) {
             <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-4">
               <Calendar className="w-7 h-7" />
             </div>
-           <h2 className="text-lg font-bold text-slate-900">Nenhum fechamento semanal cadastrado</h2>
+            <h2 className="text-lg font-bold text-slate-900">Nenhum fechamento semanal cadastrado</h2>
             <p className="text-sm text-slate-500 mt-1 max-w-md">
               Crie um novo fechamento semanal para começar.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
               <button
                 onClick={() => {
+                  setImportedExcel(null);
+                  setImportedFileName('');
                   setNewEventForm({
                     name: '',
                     date: new Date().toISOString().slice(0, 10),
@@ -2041,7 +1830,7 @@ if (importedExcel) {
             <form onSubmit={handleCreateWeeklyEvent} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nome da Edição *</label>
-                <input type="text" required placeholder="Nome do evento" value={newEventForm.name} onChange={(e) => setNewEventForm((f) => ({ ...f, name: e.target.value }))} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input type="text" required placeholder="Ex: Akatu Villa — 27/11/2026" value={newEventForm.name} onChange={(e) => setNewEventForm((f) => ({ ...f, name: e.target.value }))} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -2052,7 +1841,9 @@ if (importedExcel) {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Local</label>
                   <input type="text" value={newEventForm.venue} onChange={(e) => setNewEventForm((f) => ({ ...f, venue: e.target.value }))} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
-                <div>
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Importar dados (opcional)
                 </label>
@@ -2074,19 +1865,24 @@ if (importedExcel) {
                     </button>
                   </div>
                 ) : (
-                  <label className="w-full flex items-center justify-center gap-2 px-3 py-2.5 border border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/40 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer transition">
+                  <label className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 border border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/40 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer transition ${isAnalyzingExcel ? 'opacity-60 pointer-events-none' : ''}`}>
                     <Upload className="w-4 h-4 text-indigo-600" />
-                    <span>Adicionar planilha em Excel (.xlsx, .xls, .csv)</span>
+                    <span>
+                      {isAnalyzingExcel
+                        ? 'Analisando planilha e identificando campos...'
+                        : 'Adicionar planilha em Excel (.xlsx, .xls, .csv)'}
+                    </span>
                     <input
                       type="file"
                       accept=".xlsx,.xls,.csv"
                       onChange={handleImportExcel}
+                      disabled={isAnalyzingExcel}
                       className="hidden"
                     />
                   </label>
                 )}
               </div>
-              </div>
+
               {activeEvent && (
                 <label className="flex items-start gap-3 p-3.5 rounded-xl bg-indigo-50 border border-indigo-100 cursor-pointer">
                   <input type="checkbox" checked={newEventForm.cloneStructure} onChange={(e) => setNewEventForm((f) => ({ ...f, cloneStructure: e.target.checked }))} className="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
@@ -2096,27 +1892,14 @@ if (importedExcel) {
                   </div>
                 </label>
               )}
+
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setNewEventModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Cancelar</button>
-                <button type="submit" className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">Criar Edição</button>
+                <button type="submit" disabled={isAnalyzingExcel} className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg shadow-sm transition">
+                  {isAnalyzingExcel ? 'Aguarde...' : 'Criar Edição'}
+                </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {resetModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
-            <div className="flex items-center gap-3 text-amber-600">
-              <AlertTriangle className="w-6 h-6" />
-              <h3 className="font-bold text-slate-900">Restaurar dados de demonstração?</h3>
-            </div>
-            <p className="text-sm text-slate-600">Isso substituirá as alterações salvas localmente pelos dados originais da planilha <strong>Akatu Villa — 20/11/2026</strong>.</p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button onClick={() => setResetModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
-              <button onClick={handleResetDemo} className="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg">Restaurar Agora</button>
-            </div>
           </div>
         </div>
       )}
