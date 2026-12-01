@@ -36,6 +36,9 @@ import {
   ArrowLeft,
   Pencil,
   Upload,
+  GripVertical,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
 
 const formatBRL = (value) => {
@@ -232,6 +235,8 @@ function ConteudoEventosSemanais() {
   const [onlyConsumed, setOnlyConsumed] = useState(false);
   const [prodSubTab, setProdSubTab] = useState('production');
 
+  const [draggedRow, setDraggedRow] = useState(null);
+
   useEffect(() => {
     setNewEventForm((f) => ({ ...f, date: new Date().toISOString().slice(0, 10) }));
 
@@ -296,7 +301,7 @@ function ConteudoEventosSemanais() {
       console.error('Erro ao salvar localStorage:', e);
     }
 
-    // Salva no Supabase após 800ms sem digitar (evita excesso de requisições)
+    // Salva no Supabase após 800ms sem digitar
     const timer = setTimeout(async () => {
       const { error } = await supabase.from('eventos_semanais').upsert({
         user_id: userId,
@@ -332,6 +337,78 @@ function ConteudoEventosSemanais() {
       prev.map((ev) => (ev.id === activeEvent.id ? (typeof updater === 'function' ? updater(ev) : updater) : ev))
     );
   };
+
+  const moveListItem = (listKey, itemId, direction) => {
+    updateActiveEvent((ev) => {
+      const list = [...ev[listKey]];
+      const index = list.findIndex((item) => item.id === itemId);
+      const targetIndex = index + direction;
+      if (index === -1 || targetIndex < 0 || targetIndex >= list.length) return ev;
+      const [moved] = list.splice(index, 1);
+      list.splice(targetIndex, 0, moved);
+      return { ...ev, [listKey]: list };
+    });
+  };
+
+  const reorderListItem = (listKey, fromId, toId) => {
+    if (!fromId || !toId || fromId === toId) return;
+    updateActiveEvent((ev) => {
+      const list = [...ev[listKey]];
+      const fromIndex = list.findIndex((item) => item.id === fromId);
+      const toIndex = list.findIndex((item) => item.id === toId);
+      if (fromIndex === -1 || toIndex === -1) return ev;
+      const [moved] = list.splice(fromIndex, 1);
+      list.splice(toIndex, 0, moved);
+      return { ...ev, [listKey]: list };
+    });
+  };
+
+  const getDragRowProps = (listKey, itemId) => ({
+    draggable: true,
+    onDragStart: () => setDraggedRow({ listKey, itemId }),
+    onDragOver: (e) => {
+      if (draggedRow?.listKey === listKey) e.preventDefault();
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      if (draggedRow?.listKey === listKey) {
+        reorderListItem(listKey, draggedRow.itemId, itemId);
+      }
+      setDraggedRow(null);
+    },
+    onDragEnd: () => setDraggedRow(null),
+  });
+
+  const renderOrderControls = (listKey, itemId, index, total) => (
+    <div className="inline-flex items-center gap-0.5 text-slate-400 shrink-0 print:hidden">
+      <span
+        className="cursor-grab active:cursor-grabbing p-0.5 hover:text-slate-600"
+        title="Arraste para reordenar"
+      >
+        <GripVertical className="w-3.5 h-3.5" />
+      </span>
+      <div className="flex flex-col">
+        <button
+          type="button"
+          onClick={() => moveListItem(listKey, itemId, -1)}
+          disabled={index <= 0}
+          className="p-0.5 hover:text-indigo-600 disabled:opacity-25 leading-none"
+          title="Mover para cima"
+        >
+          <ChevronUp className="w-3 h-3" />
+        </button>
+        <button
+          type="button"
+          onClick={() => moveListItem(listKey, itemId, 1)}
+          disabled={index >= total - 1}
+          className="p-0.5 hover:text-indigo-600 disabled:opacity-25 leading-none"
+          title="Mover para baixo"
+        >
+          <ChevronDown className="w-3 h-3" />
+        </button>
+      </div>
+    </div>
+  );
 
   const handleImportExcel = async (e) => {
     const file = e.target.files?.[0];
@@ -1013,7 +1090,7 @@ function ConteudoEventosSemanais() {
             <table className="w-full text-sm text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
                 <tr>
-                  <th className="px-4 py-3 min-w-[180px]">Operador</th>
+                  <th className="px-3 py-3 min-w-[210px]">Operador</th>
                   <th className="px-3 py-3 text-right min-w-[110px]">Débito</th>
                   <th className="px-3 py-3 text-right min-w-[110px]">Crédito</th>
                   <th className="px-3 py-3 text-right min-w-[110px]">Pix</th>
@@ -1025,14 +1102,21 @@ function ConteudoEventosSemanais() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {activeEvent.cashiers.map((c) => {
+                {activeEvent.cashiers.map((c, idx) => {
                   const conf = round2(c.debito + c.credito + c.pix + c.dinheiro);
                   const diff = round2(conf - c.sistema);
                   const isOk = Math.abs(diff) < 0.01;
                   return (
-                    <tr key={c.id} className="hover:bg-slate-50/70 transition">
-                      <td className="px-4 py-2">
-                        <input type="text" value={c.name} onChange={(e) => updateCashier(c.id, 'name', e.target.value)} className="w-full bg-transparent font-medium text-slate-900 border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                    <tr
+                      key={c.id}
+                      {...getDragRowProps('cashiers', c.id)}
+                      className="hover:bg-slate-50/70 transition"
+                    >
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5">
+                          {renderOrderControls('cashiers', c.id, idx, activeEvent.cashiers.length)}
+                          <input type="text" value={c.name} onChange={(e) => updateCashier(c.id, 'name', e.target.value)} className="w-full bg-transparent font-medium text-slate-900 border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                        </div>
                       </td>
                       {['debito', 'credito', 'pix', 'dinheiro'].map((field) => (
                         <td key={field} className="px-2 py-2 text-right">
@@ -1151,7 +1235,7 @@ function ConteudoEventosSemanais() {
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
                 <tr>
-                  <th className="px-4 py-3">Produto</th>
+                  <th className="px-3 py-3">Produto</th>
                   <th className="px-4 py-3 text-right w-32">Quantidade</th>
                   <th className="px-4 py-3 text-right w-36">Valor Unit. (R$)</th>
                   <th className="px-4 py-3 text-right w-36">Total</th>
@@ -1161,10 +1245,18 @@ function ConteudoEventosSemanais() {
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((item) => {
                   const rowTotal = round2((Number(item.qty) || 0) * (Number(item.unitPrice) || 0));
+                  const realIndex = items.findIndex((x) => x.id === item.id);
                   return (
-                    <tr key={item.id} className={`hover:bg-slate-50 transition ${item.qty === 0 ? 'opacity-65' : ''}`}>
-                      <td className="px-4 py-2">
-                        <input type="text" value={item.name} onChange={(e) => updateItem(item.id, 'name', e.target.value)} className="w-full bg-transparent font-medium text-slate-900 border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                    <tr
+                      key={item.id}
+                      {...getDragRowProps(listKey, item.id)}
+                      className={`hover:bg-slate-50 transition ${item.qty === 0 ? 'opacity-65' : ''}`}
+                    >
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5">
+                          {renderOrderControls(listKey, item.id, realIndex, items.length)}
+                          <input type="text" value={item.name} onChange={(e) => updateItem(item.id, 'name', e.target.value)} className="w-full bg-transparent font-medium text-slate-900 border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                        </div>
                       </td>
                       <td className="px-4 py-2 text-right">
                         <input type="number" min="0" step="1" value={item.qty} onChange={(e) => updateItem(item.id, 'qty', e.target.value)} className="w-24 text-right tabular-nums bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white rounded px-2 py-1 font-semibold text-slate-900 focus:outline-none" />
@@ -1247,7 +1339,7 @@ function ConteudoEventosSemanais() {
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50/60 border-b border-slate-100 text-[11px] uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-2.5">Descrição / Função</th>
+                  <th className="px-3 py-2.5">Descrição / Função</th>
                   <th className="px-2 py-2.5 text-right w-20">Qtd</th>
                   <th className="px-2 py-2.5 text-right w-28">Valor Unit.</th>
                   <th className="px-3 py-2.5 text-right w-28">Total</th>
@@ -1255,12 +1347,19 @@ function ConteudoEventosSemanais() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {list.map((item) => {
+                {list.map((item, idx) => {
                   const rowTotal = round2((Number(item.qty) || 0) * (Number(item.unitPrice) || 0));
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={item.id}
+                      {...getDragRowProps(listKey, item.id)}
+                      className="hover:bg-slate-50/70"
+                    >
                       <td className="px-3 py-1.5">
-                        <input type="text" value={item.name} onChange={(e) => updateRow(item.id, 'name', e.target.value)} className="w-full bg-transparent text-slate-800 font-medium border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                        <div className="flex items-center gap-1.5">
+                          {renderOrderControls(listKey, item.id, idx, list.length)}
+                          <input type="text" value={item.name} onChange={(e) => updateRow(item.id, 'name', e.target.value)} className="w-full bg-transparent text-slate-800 font-medium border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                        </div>
                       </td>
                       <td className="px-2 py-1.5 text-right">
                         <input type="number" min="0" value={item.qty} onChange={(e) => updateRow(item.id, 'qty', e.target.value)} className="w-16 text-right tabular-nums bg-slate-50 border border-slate-200 rounded px-1.5 py-1 focus:outline-none focus:border-indigo-500" />
@@ -1337,19 +1436,26 @@ function ConteudoEventosSemanais() {
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50/60 border-b border-slate-100 text-[11px] uppercase text-slate-500">
                   <tr>
-                    <th className="px-4 py-2.5">Promoter</th>
+                    <th className="px-3 py-2.5">Promoter</th>
                     <th className="px-3 py-2.5 text-right w-28">% Comissão</th>
                     <th className="px-3 py-2.5 text-right w-32">Valor Calculado</th>
                     <th className="px-2 py-2.5 w-10" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {activeEvent.promoters.map((p) => {
+                  {activeEvent.promoters.map((p, idx) => {
                     const val = round2(metrics.baseComissao * ((Number(p.percent) || 0) / 100));
                     return (
-                      <tr key={p.id} className="hover:bg-slate-50/70">
+                      <tr
+                        key={p.id}
+                        {...getDragRowProps('promoters', p.id)}
+                        className="hover:bg-slate-50/70"
+                      >
                         <td className="px-3 py-1.5">
-                          <input type="text" value={p.name} onChange={(e) => updateActiveEvent((ev) => ({ ...ev, promoters: ev.promoters.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)) }))} className="w-full bg-transparent text-slate-800 font-medium border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                          <div className="flex items-center gap-1.5">
+                            {renderOrderControls('promoters', p.id, idx, activeEvent.promoters.length)}
+                            <input type="text" value={p.name} onChange={(e) => updateActiveEvent((ev) => ({ ...ev, promoters: ev.promoters.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)) }))} className="w-full bg-transparent text-slate-800 font-medium border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded px-2 py-1 focus:outline-none" />
+                          </div>
                         </td>
                         <td className="px-3 py-1.5 text-right">
                           <div className="inline-flex items-center gap-1">
@@ -1428,7 +1534,7 @@ function ConteudoEventosSemanais() {
                 <table className="w-full text-sm text-left">
                   <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
                     <tr>
-                      <th className="px-4 py-3 min-w-[190px]">Beneficiário / Categoria</th>
+                      <th className="px-3 py-3 min-w-[210px]">Beneficiário / Categoria</th>
                       <th className="px-4 py-3 min-w-[200px]">Item (ou escolha do catálogo)</th>
                       <th className="px-3 py-3 text-right w-24">Qtd</th>
                       <th className="px-3 py-3 text-right w-36">Valor Unit. (R$)</th>
@@ -1437,13 +1543,20 @@ function ConteudoEventosSemanais() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {activeEvent.production.map((row) => {
+                    {activeEvent.production.map((row, idx) => {
                       const rowTotal = round2((Number(row.qty) || 0) * (Number(row.unitPrice) || 0));
                       const catalogExpected = mismatchIds.get(row.id);
                       return (
-                        <tr key={row.id} className={catalogExpected !== undefined ? 'bg-amber-50/50' : 'hover:bg-slate-50'}>
+                        <tr
+                          key={row.id}
+                          {...getDragRowProps('production', row.id)}
+                          className={catalogExpected !== undefined ? 'bg-amber-50/50' : 'hover:bg-slate-50'}
+                        >
                           <td className="px-3 py-2">
-                            <input list="beneficiary-list" value={row.beneficiary} onChange={(e) => updateActiveEvent((ev) => ({ ...ev, production: ev.production.map((p) => (p.id === row.id ? { ...p, beneficiary: e.target.value } : p)) }))} className="w-full bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 font-medium focus:outline-none focus:border-indigo-500" />
+                            <div className="flex items-center gap-1.5">
+                              {renderOrderControls('production', row.id, idx, activeEvent.production.length)}
+                              <input list="beneficiary-list" value={row.beneficiary} onChange={(e) => updateActiveEvent((ev) => ({ ...ev, production: ev.production.map((p) => (p.id === row.id ? { ...p, beneficiary: e.target.value } : p)) }))} className="w-full bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 font-medium focus:outline-none focus:border-indigo-500" />
+                            </div>
                           </td>
                           <td className="px-3 py-2">
                             <input
@@ -1504,7 +1617,7 @@ function ConteudoEventosSemanais() {
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
                   <tr>
-                    <th className="px-4 py-3">Pessoa</th>
+                    <th className="px-3 py-3 min-w-[190px]">Pessoa</th>
                     <th className="px-4 py-3">Item</th>
                     <th className="px-3 py-3">Pagamento</th>
                     <th className="px-3 py-3 text-right w-20">Qtd</th>
@@ -1515,14 +1628,23 @@ function ConteudoEventosSemanais() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {activeEvent.halfPriceConsumption.map((h) => {
+                  {activeEvent.halfPriceConsumption.map((h, idx) => {
                     const rowTotal = round2((Number(h.qty) || 0) * (Number(h.unitPrice) || 0));
                     const updateHalf = (field, val) => {
                       updateActiveEvent((ev) => ({ ...ev, halfPriceConsumption: ev.halfPriceConsumption.map((item) => (item.id === h.id ? { ...item, [field]: val } : item)) }));
                     };
                     return (
-                      <tr key={h.id} className="hover:bg-slate-50">
-                        <td className="px-3 py-2"><input type="text" value={h.person} onChange={(e) => updateHalf('person', e.target.value)} className="w-full bg-white border border-slate-200 rounded px-2 py-1 font-medium text-slate-800 focus:outline-none focus:border-indigo-500" /></td>
+                      <tr
+                        key={h.id}
+                        {...getDragRowProps('halfPriceConsumption', h.id)}
+                        className="hover:bg-slate-50"
+                      >
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-1.5">
+                            {renderOrderControls('halfPriceConsumption', h.id, idx, activeEvent.halfPriceConsumption.length)}
+                            <input type="text" value={h.person} onChange={(e) => updateHalf('person', e.target.value)} className="w-full bg-white border border-slate-200 rounded px-2 py-1 font-medium text-slate-800 focus:outline-none focus:border-indigo-500" />
+                          </div>
+                        </td>
                         <td className="px-3 py-2"><input type="text" value={h.item} onChange={(e) => updateHalf('item', e.target.value)} className="w-full bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 focus:outline-none focus:border-indigo-500" /></td>
                         <td className="px-3 py-2">
                           <select value={h.paymentMethod} onChange={(e) => updateHalf('paymentMethod', e.target.value)} className="bg-white border border-slate-200 rounded px-2 py-1 text-slate-700 focus:outline-none focus:border-indigo-500">
