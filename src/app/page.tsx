@@ -66,13 +66,11 @@ type Evento = {
 type Fornecedor = {
   id: string;
   organizacao_id: string;
-  evento_id: string | null;
   nome: string;
   tipo?: string | null;
   documento?: string | null;
   contato?: string | null;
   observacoes?: string | null;
-  eventos?: { nome: string; data_evento: string } | null;
 };
 
 type ResumoFinanceiro = {
@@ -138,6 +136,7 @@ export default function Home() {
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
+  const [fornecedoresPorEvento, setFornecedoresPorEvento] = useState<Record<string, string[]>>({});
   const [resumos, setResumos] = useState<Record<string, ResumoFinanceiro>>({});
   const [contratosPendentes, setContratosPendentes] = useState<ContratoPendente[]>([]);
   const [pagamentosAlerta, setPagamentosAlerta] = useState<PagamentoAlerta[]>([]);
@@ -162,16 +161,15 @@ export default function Home() {
   const [localEvento, setLocalEvento] = useState('');
   const [publicoEstimado, setPublicoEstimado] = useState('');
   const [empresaId, setEmpresaId] = useState('');
+  const [fornecedoresEvento, setFornecedoresEvento] = useState<string[]>([]);
 
-  // Formulário Fornecedor (Criar / Editar)
+  // Formulário Fornecedor (Independente)
   const [editandoFornecedorId, setEditandoFornecedorId] = useState<string | null>(null);
   const [nomeFornecedor, setNomeFornecedor] = useState('');
   const [tipoFornecedor, setTipoFornecedor] = useState('fornecedor');
   const [documentoFornecedor, setDocumentoFornecedor] = useState('');
   const [contatoFornecedor, setContatoFornecedor] = useState('');
-  const [eventoFornecedorId, setEventoFornecedorId] = useState('');
   const [obsFornecedor, setObsFornecedor] = useState('');
-  const [filtroEventoFornecedor, setFiltroEventoFornecedor] = useState('todos');
 
   useEffect(() => {
     verificarSessao();
@@ -212,6 +210,7 @@ export default function Home() {
         carregarEmpresas(org.id),
         carregarEventos(org.id),
         carregarFornecedores(org.id),
+        carregarVinculosFornecedores(org.id),
         carregarResumosFinanceiros(org.id),
         carregarAlertas(org.id),
       ]);
@@ -236,19 +235,32 @@ export default function Home() {
       .select('*, empresas_realizadoras(razao_social)')
       .eq('organizacao_id', orgId)
       .order('data_evento', { ascending: true });
-    if (data) {
-      setEventos(data);
-      if (data.length > 0 && !eventoFornecedorId) setEventoFornecedorId(data[0].id);
-    }
+    if (data) setEventos(data);
   }
 
   async function carregarFornecedores(orgId: string) {
     const { data } = await supabase
       .from('parceiros')
-      .select('*, eventos(nome, data_evento)')
+      .select('*')
       .eq('organizacao_id', orgId)
       .order('nome', { ascending: true });
     if (data) setFornecedores(data as unknown as Fornecedor[]);
+  }
+
+  async function carregarVinculosFornecedores(orgId: string) {
+    const { data } = await supabase
+      .from('eventos_fornecedores')
+      .select('evento_id, parceiro_id')
+      .eq('organizacao_id', orgId);
+
+    if (data) {
+      const mapa: Record<string, string[]> = {};
+      data.forEach((item: any) => {
+        if (!mapa[item.evento_id]) mapa[item.evento_id] = [];
+        mapa[item.evento_id].push(item.parceiro_id);
+      });
+      setFornecedoresPorEvento(mapa);
+    }
   }
 
   async function carregarResumosFinanceiros(orgId: string) {
@@ -388,6 +400,7 @@ export default function Home() {
     setEventos([]);
     setEmpresas([]);
     setFornecedores([]);
+    setFornecedoresPorEvento({});
   }
 
   async function handleExcluirConta() {
@@ -409,6 +422,7 @@ export default function Home() {
     setEventos([]);
     setEmpresas([]);
     setFornecedores([]);
+    setFornecedoresPorEvento({});
     alert('Sua conta foi excluída com sucesso.');
   }
 
@@ -496,6 +510,7 @@ export default function Home() {
     setPublicoEstimado(
       ev.publico_estimado ? Number(ev.publico_estimado).toLocaleString('pt-BR') : ''
     );
+    setFornecedoresEvento(fornecedoresPorEvento[ev.id] || []);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -505,6 +520,7 @@ export default function Home() {
     setDataEvento('');
     setLocalEvento('');
     setPublicoEstimado('');
+    setFornecedoresEvento([]);
   }
 
   async function salvarEvento(e: React.FormEvent) {
@@ -528,22 +544,51 @@ export default function Home() {
       publico_estimado: inteiroParaNumero(publicoEstimado),
     };
 
-    const { error } = editandoEventoId
-      ? await supabase.from('eventos').update(payload).eq('id', editandoEventoId)
-      : await supabase.from('eventos').insert({
+    let eventoIdSalvo = editandoEventoId;
+    let error = null;
+
+    if (editandoEventoId) {
+      const res = await supabase.from('eventos').update(payload).eq('id', editandoEventoId);
+      error = res.error;
+    } else {
+      const res = await supabase
+        .from('eventos')
+        .insert({
           ...payload,
           organizacao_id: organizacao.id,
           status: 'planejamento',
-        });
+        })
+        .select('id')
+        .single();
+      error = res.error;
+      if (res.data) eventoIdSalvo = res.data.id;
+    }
 
-    if (!error) {
+    if (!error && eventoIdSalvo) {
+      // Sincroniza os fornecedores selecionados para este evento
+      await supabase.from('eventos_fornecedores').delete().eq('evento_id', eventoIdSalvo);
+
+      if (fornecedoresEvento.length > 0) {
+        const { error: errVinc } = await supabase.from('eventos_fornecedores').insert(
+          fornecedoresEvento.map((parceiroId) => ({
+            organizacao_id: organizacao.id,
+            evento_id: eventoIdSalvo,
+            parceiro_id: parceiroId,
+          }))
+        );
+        if (errVinc) {
+          console.error('Erro ao vincular fornecedores ao evento:', errVinc);
+        }
+      }
+
       cancelarEdicaoEvento();
       await Promise.all([
         carregarEventos(organizacao.id),
+        carregarVinculosFornecedores(organizacao.id),
         carregarResumosFinanceiros(organizacao.id),
       ]);
     } else {
-      alert('Erro ao salvar evento: ' + error.message);
+      alert('Erro ao salvar evento: ' + (error?.message || 'Erro desconhecido'));
     }
   }
 
@@ -567,20 +612,19 @@ export default function Home() {
     if (editandoEventoId === ev.id) cancelarEdicaoEvento();
     await Promise.all([
       carregarEventos(organizacao.id),
-      carregarFornecedores(organizacao.id),
+      carregarVinculosFornecedores(organizacao.id),
       carregarResumosFinanceiros(organizacao.id),
       carregarAlertas(organizacao.id),
     ]);
   }
 
-  // --- FORNECEDORES: CRIAR, EDITAR E EXCLUIR ---
+  // --- FORNECEDORES (INDEPENDENTES): CRIAR, EDITAR E EXCLUIR ---
   function iniciarEdicaoFornecedor(forn: Fornecedor) {
     setEditandoFornecedorId(forn.id);
     setNomeFornecedor(forn.nome);
     setTipoFornecedor(forn.tipo || 'fornecedor');
     setDocumentoFornecedor(forn.documento || '');
     setContatoFornecedor(forn.contato ? mascaraTelefone(forn.contato) : '');
-    setEventoFornecedorId(forn.evento_id || '');
     setObsFornecedor(forn.observacoes || '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -591,7 +635,6 @@ export default function Home() {
     setTipoFornecedor('fornecedor');
     setDocumentoFornecedor('');
     setContatoFornecedor('');
-    setEventoFornecedorId(eventos[0]?.id || '');
     setObsFornecedor('');
   }
 
@@ -599,17 +642,11 @@ export default function Home() {
     e.preventDefault();
     if (!organizacao) return;
 
-    if (!eventoFornecedorId) {
-      alert('Selecione o evento do qual este fornecedor vai fazer parte.');
-      return;
-    }
-
     const payload = {
       nome: nomeFornecedor.trim(),
       tipo: tipoFornecedor,
       documento: documentoFornecedor.trim() || null,
       contato: contatoFornecedor.trim() || null,
-      evento_id: eventoFornecedorId,
       observacoes: obsFornecedor.trim() || null,
     };
 
@@ -647,7 +684,10 @@ export default function Home() {
     }
 
     if (editandoFornecedorId === forn.id) cancelarEdicaoFornecedor();
-    await carregarFornecedores(organizacao.id);
+    await Promise.all([
+      carregarFornecedores(organizacao.id),
+      carregarVinculosFornecedores(organizacao.id),
+    ]);
   }
 
   if (carregando) {
@@ -808,12 +848,6 @@ export default function Home() {
     if (dataInicioISO && ev.data_evento < dataInicioISO) return false;
     if (dataFimISO && ev.data_evento > dataFimISO) return false;
     return true;
-  });
-
-  const fornecedoresFiltrados = fornecedores.filter((f) => {
-    if (filtroEventoFornecedor === 'todos') return true;
-    if (filtroEventoFornecedor === 'sem_evento') return !f.evento_id;
-    return f.evento_id === filtroEventoFornecedor;
   });
 
   const totais = eventosFiltrados.reduce(
@@ -1361,6 +1395,55 @@ export default function Home() {
                     />
                   </div>
 
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Fornecedores do Evento ({fornecedoresEvento.length} selecionado(s))
+                    </label>
+                    {fornecedores.length === 0 ? (
+                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500">
+                        Nenhum fornecedor cadastrado ainda.{' '}
+                        <button
+                          type="button"
+                          onClick={() => setAbaAtiva('fornecedores')}
+                          className="text-indigo-600 font-semibold hover:underline"
+                        >
+                          Cadastrar fornecedor
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="max-h-40 overflow-y-auto border border-slate-300 rounded-lg p-2 space-y-1 bg-slate-50">
+                        {fornecedores.map((f) => {
+                          const marcado = fornecedoresEvento.includes(f.id);
+                          return (
+                            <label
+                              key={f.id}
+                              className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer hover:bg-white p-1.5 rounded transition"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={marcado}
+                                onChange={() =>
+                                  setFornecedoresEvento((prev) =>
+                                    marcado
+                                      ? prev.filter((id) => id !== f.id)
+                                      : [...prev, f.id]
+                                  )
+                                }
+                                className="rounded text-indigo-600 focus:ring-indigo-500"
+                              />
+                              <span className="font-medium text-slate-800">{f.nome}</span>
+                              {f.tipo && (
+                                <span className="text-[10px] uppercase text-slate-400">
+                                  ({f.tipo})
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     type="submit"
                     className={`w-full py-2.5 text-white text-sm font-medium rounded-lg transition ${
@@ -1384,6 +1467,11 @@ export default function Home() {
               ) : (
                 eventos.map((ev) => {
                   const badge = STATUS_LABELS[ev.status] || STATUS_LABELS.planejamento;
+                  const idsForn = fornecedoresPorEvento[ev.id] || [];
+                  const nomesForn = fornecedores
+                    .filter((f) => idsForn.includes(f.id))
+                    .map((f) => f.nome);
+
                   return (
                     <div
                       key={ev.id}
@@ -1410,9 +1498,22 @@ export default function Home() {
                             <Users size={14} /> {Number(ev.publico_estimado).toLocaleString('pt-BR')} pessoas
                           </span>
                         </div>
+                        {nomesForn.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                            <Truck size={13} className="text-indigo-500 shrink-0" />
+                            {nomesForn.map((nome, idx) => (
+                              <span
+                                key={idx}
+                                className="text-[11px] px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-medium"
+                              >
+                                {nome}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => iniciarEdicaoEvento(ev)}
                           title="Editar Evento"
@@ -1581,7 +1682,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* ABA 4: FORNECEDORES */}
+        {/* ABA 4: FORNECEDORES (INDEPENDENTE) */}
         {abaAtiva === 'fornecedores' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="bg-white p-6 rounded-xl border border-slate-200 h-fit">
@@ -1608,154 +1709,106 @@ export default function Home() {
                 )}
               </div>
 
-              {eventos.length === 0 ? (
-                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-                  Para cadastrar fornecedores, crie primeiro um{' '}
-                  <button
-                    onClick={() => setAbaAtiva('eventos')}
-                    className="underline font-semibold"
-                  >
-                    Evento
-                  </button>
-                  .
+              <form onSubmit={salvarFornecedor} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Nome / Razão Social *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={nomeFornecedor}
+                    onChange={(e) => setNomeFornecedor(e.target.value)}
+                    placeholder="Ex: Som & Luz BH / Segurança Master"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
                 </div>
-              ) : (
-                <form onSubmit={salvarFornecedor} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Evento *
-                    </label>
-                    <select
-                      required
-                      value={eventoFornecedorId}
-                      onChange={(e) => setEventoFornecedorId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-                    >
-                      <option value="">Selecione o evento...</option>
-                      {eventos.map((ev) => (
-                        <option key={ev.id} value={ev.id}>
-                          {ev.nome} ({dataISOParaBR(ev.data_evento)})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
 
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Categoria / Tipo
+                  </label>
+                  <select
+                    value={tipoFornecedor}
+                    onChange={(e) => setTipoFornecedor(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="fornecedor">Fornecedor</option>
+                    <option value="artista">Artista / Atração</option>
+                    <option value="estrutura">Estrutura / Som / Luz</option>
+                    <option value="bar">Bar / Bebidas</option>
+                    <option value="seguranca">Segurança / Brigada</option>
+                    <option value="marketing">Marketing / Mídia</option>
+                    <option value="outro">Outro</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Nome / Razão Social *
+                      CPF / CNPJ
                     </label>
                     <input
                       type="text"
-                      required
-                      value={nomeFornecedor}
-                      onChange={(e) => setNomeFornecedor(e.target.value)}
-                      placeholder="Ex: Som & Luz BH / Segurança Master"
+                      value={documentoFornecedor}
+                      onChange={(e) => setDocumentoFornecedor(e.target.value)}
+                      placeholder="00.000.000/0001-00"
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     />
                   </div>
-
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Categoria / Tipo
+                      WhatsApp / Telefone
                     </label>
-                    <select
-                      value={tipoFornecedor}
-                      onChange={(e) => setTipoFornecedor(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-                    >
-                      <option value="fornecedor">Fornecedor</option>
-                      <option value="artista">Artista / Atração</option>
-                      <option value="estrutura">Estrutura / Som / Luz</option>
-                      <option value="bar">Bar / Bebidas</option>
-                      <option value="seguranca">Segurança / Brigada</option>
-                      <option value="marketing">Marketing / Mídia</option>
-                      <option value="outro">Outro</option>
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        CPF / CNPJ
-                      </label>
-                      <input
-                        type="text"
-                        value={documentoFornecedor}
-                        onChange={(e) => setDocumentoFornecedor(e.target.value)}
-                        placeholder="00.000.000/0001-00"
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        WhatsApp / Telefone
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={15}
-                        value={contatoFornecedor}
-                        onChange={(e) => setContatoFornecedor(mascaraTelefone(e.target.value))}
-                        placeholder="(31) 99999-9999"
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Observações
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={obsFornecedor}
-                      onChange={(e) => setObsFornecedor(e.target.value)}
-                      placeholder="Detalhes do serviço ou contato"
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={15}
+                      value={contatoFornecedor}
+                      onChange={(e) => setContatoFornecedor(mascaraTelefone(e.target.value))}
+                      placeholder="(31) 99999-9999"
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     />
                   </div>
+                </div>
 
-                  <button
-                    type="submit"
-                    className={`w-full py-2.5 text-white text-sm font-medium rounded-lg transition ${
-                      editandoFornecedorId
-                        ? 'bg-amber-600 hover:bg-amber-700'
-                        : 'bg-indigo-600 hover:bg-indigo-700'
-                    }`}
-                  >
-                    {editandoFornecedorId ? 'Salvar Alterações' : 'Salvar Fornecedor'}
-                  </button>
-                </form>
-              )}
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Observações
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={obsFornecedor}
+                    onChange={(e) => setObsFornecedor(e.target.value)}
+                    placeholder="Detalhes do serviço ou contato"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className={`w-full py-2.5 text-white text-sm font-medium rounded-lg transition ${
+                    editandoFornecedorId
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-indigo-600 hover:bg-indigo-700'
+                  }`}
+                >
+                  {editandoFornecedorId ? 'Salvar Alterações' : 'Salvar Fornecedor'}
+                </button>
+              </form>
             </div>
 
-            <div className="lg:col-span-2 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h2 className="font-bold text-lg">Fornecedores Cadastrados</h2>
-                <select
-                  value={filtroEventoFornecedor}
-                  onChange={(e) => setFiltroEventoFornecedor(e.target.value)}
-                  className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-                >
-                  <option value="todos">Todos os eventos ({fornecedores.length})</option>
-                  {eventos.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.nome}
-                    </option>
-                  ))}
-                  <option value="sem_evento">Sem evento vinculado</option>
-                </select>
-              </div>
-
-              {fornecedoresFiltrados.length === 0 ? (
+            <div className="lg:col-span-2 space-y-3">
+              <h2 className="font-bold text-lg">Fornecedores Cadastrados</h2>
+              {fornecedores.length === 0 ? (
                 <div className="bg-white p-10 rounded-xl border border-slate-200 text-center text-slate-500 text-sm">
-                  Nenhum fornecedor encontrado para este filtro.
+                  Ainda não existem fornecedores cadastrados.
                 </div>
               ) : (
-                fornecedoresFiltrados.map((forn) => (
+                fornecedores.map((forn) => (
                   <div
                     key={forn.id}
-                    className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="bg-white p-5 rounded-xl border border-slate-200 flex justify-between items-center gap-4"
                   >
                     <div>
                       <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -1767,20 +1820,10 @@ export default function Home() {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-1">
-                        {forn.eventos?.nome ? (
-                          <a
-                            href={`/eventos/${forn.evento_id}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-medium hover:underline"
-                          >
-                            <Calendar size={12} /> {forn.eventos.nome} (
-                            {dataISOParaBR(forn.eventos.data_evento)})
-                          </a>
-                        ) : (
-                          <span className="text-slate-400">Sem evento vinculado</span>
-                        )}
-                        {forn.documento && <span>• Doc: {forn.documento}</span>}
-                        {forn.contato && <span>• {mascaraTelefone(forn.contato)}</span>}
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                        {forn.documento && <span>Doc: {forn.documento}</span>}
+                        {forn.documento && forn.contato && <span>•</span>}
+                        {forn.contato && <span>{mascaraTelefone(forn.contato)}</span>}
                       </div>
 
                       {forn.observacoes && (
@@ -1788,7 +1831,7 @@ export default function Home() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => iniciarEdicaoFornecedor(forn)}
                         title="Editar Fornecedor"
