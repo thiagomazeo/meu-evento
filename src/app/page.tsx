@@ -34,6 +34,7 @@ import {
   Pencil,
   Trash2,
   X,
+  Truck,
 } from 'lucide-react';
 
 type Organizacao = {
@@ -60,6 +61,18 @@ type Evento = {
   publico_estimado: number;
   status: string;
   empresas_realizadoras?: { razao_social: string } | null;
+};
+
+type Fornecedor = {
+  id: string;
+  organizacao_id: string;
+  evento_id: string | null;
+  nome: string;
+  tipo?: string | null;
+  documento?: string | null;
+  contato?: string | null;
+  observacoes?: string | null;
+  eventos?: { nome: string; data_evento: string } | null;
 };
 
 type ResumoFinanceiro = {
@@ -121,9 +134,10 @@ export default function Home() {
   const [processandoAuth, setProcessandoAuth] = useState(false);
 
   // Navegação e Dados
-  const [abaAtiva, setAbaAtiva] = useState<'dashboard' | 'eventos' | 'empresas'>('dashboard');
+  const [abaAtiva, setAbaAtiva] = useState<'dashboard' | 'eventos' | 'empresas' | 'fornecedores'>('dashboard');
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [eventos, setEventos] = useState<Evento[]>([]);
+  const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
   const [resumos, setResumos] = useState<Record<string, ResumoFinanceiro>>({});
   const [contratosPendentes, setContratosPendentes] = useState<ContratoPendente[]>([]);
   const [pagamentosAlerta, setPagamentosAlerta] = useState<PagamentoAlerta[]>([]);
@@ -148,6 +162,16 @@ export default function Home() {
   const [localEvento, setLocalEvento] = useState('');
   const [publicoEstimado, setPublicoEstimado] = useState('');
   const [empresaId, setEmpresaId] = useState('');
+
+  // Formulário Fornecedor (Criar / Editar)
+  const [editandoFornecedorId, setEditandoFornecedorId] = useState<string | null>(null);
+  const [nomeFornecedor, setNomeFornecedor] = useState('');
+  const [tipoFornecedor, setTipoFornecedor] = useState('fornecedor');
+  const [documentoFornecedor, setDocumentoFornecedor] = useState('');
+  const [contatoFornecedor, setContatoFornecedor] = useState('');
+  const [eventoFornecedorId, setEventoFornecedorId] = useState('');
+  const [obsFornecedor, setObsFornecedor] = useState('');
+  const [filtroEventoFornecedor, setFiltroEventoFornecedor] = useState('todos');
 
   useEffect(() => {
     verificarSessao();
@@ -187,6 +211,7 @@ export default function Home() {
       await Promise.all([
         carregarEmpresas(org.id),
         carregarEventos(org.id),
+        carregarFornecedores(org.id),
         carregarResumosFinanceiros(org.id),
         carregarAlertas(org.id),
       ]);
@@ -211,7 +236,19 @@ export default function Home() {
       .select('*, empresas_realizadoras(razao_social)')
       .eq('organizacao_id', orgId)
       .order('data_evento', { ascending: true });
-    if (data) setEventos(data);
+    if (data) {
+      setEventos(data);
+      if (data.length > 0 && !eventoFornecedorId) setEventoFornecedorId(data[0].id);
+    }
+  }
+
+  async function carregarFornecedores(orgId: string) {
+    const { data } = await supabase
+      .from('parceiros')
+      .select('*, eventos(nome, data_evento)')
+      .eq('organizacao_id', orgId)
+      .order('nome', { ascending: true });
+    if (data) setFornecedores(data as unknown as Fornecedor[]);
   }
 
   async function carregarResumosFinanceiros(orgId: string) {
@@ -350,6 +387,7 @@ export default function Home() {
     setNomeUsuario('');
     setEventos([]);
     setEmpresas([]);
+    setFornecedores([]);
   }
 
   async function handleExcluirConta() {
@@ -370,6 +408,7 @@ export default function Home() {
     setNomeUsuario('');
     setEventos([]);
     setEmpresas([]);
+    setFornecedores([]);
     alert('Sua conta foi excluída com sucesso.');
   }
 
@@ -528,9 +567,87 @@ export default function Home() {
     if (editandoEventoId === ev.id) cancelarEdicaoEvento();
     await Promise.all([
       carregarEventos(organizacao.id),
+      carregarFornecedores(organizacao.id),
       carregarResumosFinanceiros(organizacao.id),
       carregarAlertas(organizacao.id),
     ]);
+  }
+
+  // --- FORNECEDORES: CRIAR, EDITAR E EXCLUIR ---
+  function iniciarEdicaoFornecedor(forn: Fornecedor) {
+    setEditandoFornecedorId(forn.id);
+    setNomeFornecedor(forn.nome);
+    setTipoFornecedor(forn.tipo || 'fornecedor');
+    setDocumentoFornecedor(forn.documento || '');
+    setContatoFornecedor(forn.contato ? mascaraTelefone(forn.contato) : '');
+    setEventoFornecedorId(forn.evento_id || '');
+    setObsFornecedor(forn.observacoes || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelarEdicaoFornecedor() {
+    setEditandoFornecedorId(null);
+    setNomeFornecedor('');
+    setTipoFornecedor('fornecedor');
+    setDocumentoFornecedor('');
+    setContatoFornecedor('');
+    setEventoFornecedorId(eventos[0]?.id || '');
+    setObsFornecedor('');
+  }
+
+  async function salvarFornecedor(e: React.FormEvent) {
+    e.preventDefault();
+    if (!organizacao) return;
+
+    if (!eventoFornecedorId) {
+      alert('Selecione o evento do qual este fornecedor vai fazer parte.');
+      return;
+    }
+
+    const payload = {
+      nome: nomeFornecedor.trim(),
+      tipo: tipoFornecedor,
+      documento: documentoFornecedor.trim() || null,
+      contato: contatoFornecedor.trim() || null,
+      evento_id: eventoFornecedorId,
+      observacoes: obsFornecedor.trim() || null,
+    };
+
+    const { error } = editandoFornecedorId
+      ? await supabase
+          .from('parceiros')
+          .update(payload)
+          .eq('id', editandoFornecedorId)
+      : await supabase
+          .from('parceiros')
+          .insert({ ...payload, organizacao_id: organizacao.id });
+
+    if (!error) {
+      cancelarEdicaoFornecedor();
+      await carregarFornecedores(organizacao.id);
+    } else {
+      alert('Erro ao salvar fornecedor: ' + error.message);
+    }
+  }
+
+  async function excluirFornecedor(forn: Fornecedor) {
+    if (!organizacao) return;
+    if (!window.confirm(`Deseja realmente excluir o fornecedor "${forn.nome}"?`)) return;
+
+    const { error } = await supabase
+      .from('parceiros')
+      .delete()
+      .eq('id', forn.id);
+
+    if (error) {
+      alert(
+        'Não foi possível excluir este fornecedor. Verifique se existem contratos vinculados a ele.'
+      );
+      return;
+    }
+
+    if (editandoFornecedorId === forn.id) cancelarEdicaoFornecedor();
+    await carregarFornecedores(organizacao.id);
   }
 
   if (carregando) {
@@ -693,6 +810,12 @@ export default function Home() {
     return true;
   });
 
+  const fornecedoresFiltrados = fornecedores.filter((f) => {
+    if (filtroEventoFornecedor === 'todos') return true;
+    if (filtroEventoFornecedor === 'sem_evento') return !f.evento_id;
+    return f.evento_id === filtroEventoFornecedor;
+  });
+
   const totais = eventosFiltrados.reduce(
     (acc, ev) => {
       const r = resumos[ev.id];
@@ -788,6 +911,16 @@ export default function Home() {
               }`}
             >
               <Building2 size={16} /> Empresas Realizadoras ({empresas.length})
+            </button>
+            <button
+              onClick={() => setAbaAtiva('fornecedores')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition ${
+                abaAtiva === 'fornecedores'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <Truck size={16} /> Fornecedores ({fornecedores.length})
             </button>
             <a
               href="/eventos-semanais"
@@ -1436,6 +1569,236 @@ export default function Home() {
                       <button
                         onClick={() => excluirEmpresa(emp)}
                         title="Excluir Empresa"
+                        className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ABA 4: FORNECEDORES */}
+        {abaAtiva === 'fornecedores' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="bg-white p-6 rounded-xl border border-slate-200 h-fit">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-bold text-lg flex items-center gap-2">
+                  {editandoFornecedorId ? (
+                    <>
+                      <Pencil size={18} className="text-amber-600" /> Editar Fornecedor
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={18} className="text-indigo-600" /> Novo Fornecedor
+                    </>
+                  )}
+                </h2>
+                {editandoFornecedorId && (
+                  <button
+                    type="button"
+                    onClick={cancelarEdicaoFornecedor}
+                    className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1"
+                  >
+                    <X size={14} /> Cancelar
+                  </button>
+                )}
+              </div>
+
+              {eventos.length === 0 ? (
+                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+                  Para cadastrar fornecedores, crie primeiro um{' '}
+                  <button
+                    onClick={() => setAbaAtiva('eventos')}
+                    className="underline font-semibold"
+                  >
+                    Evento
+                  </button>
+                  .
+                </div>
+              ) : (
+                <form onSubmit={salvarFornecedor} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Evento *
+                    </label>
+                    <select
+                      required
+                      value={eventoFornecedorId}
+                      onChange={(e) => setEventoFornecedorId(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                    >
+                      <option value="">Selecione o evento...</option>
+                      {eventos.map((ev) => (
+                        <option key={ev.id} value={ev.id}>
+                          {ev.nome} ({dataISOParaBR(ev.data_evento)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Nome / Razão Social *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={nomeFornecedor}
+                      onChange={(e) => setNomeFornecedor(e.target.value)}
+                      placeholder="Ex: Som & Luz BH / Segurança Master"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Categoria / Tipo
+                    </label>
+                    <select
+                      value={tipoFornecedor}
+                      onChange={(e) => setTipoFornecedor(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                    >
+                      <option value="fornecedor">Fornecedor</option>
+                      <option value="artista">Artista / Atração</option>
+                      <option value="estrutura">Estrutura / Som / Luz</option>
+                      <option value="bar">Bar / Bebidas</option>
+                      <option value="seguranca">Segurança / Brigada</option>
+                      <option value="marketing">Marketing / Mídia</option>
+                      <option value="outro">Outro</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        CPF / CNPJ
+                      </label>
+                      <input
+                        type="text"
+                        value={documentoFornecedor}
+                        onChange={(e) => setDocumentoFornecedor(e.target.value)}
+                        placeholder="00.000.000/0001-00"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        WhatsApp / Telefone
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={15}
+                        value={contatoFornecedor}
+                        onChange={(e) => setContatoFornecedor(mascaraTelefone(e.target.value))}
+                        placeholder="(31) 99999-9999"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Observações
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={obsFornecedor}
+                      onChange={(e) => setObsFornecedor(e.target.value)}
+                      placeholder="Detalhes do serviço ou contato"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className={`w-full py-2.5 text-white text-sm font-medium rounded-lg transition ${
+                      editandoFornecedorId
+                        ? 'bg-amber-600 hover:bg-amber-700'
+                        : 'bg-indigo-600 hover:bg-indigo-700'
+                    }`}
+                  >
+                    {editandoFornecedorId ? 'Salvar Alterações' : 'Salvar Fornecedor'}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <div className="lg:col-span-2 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 className="font-bold text-lg">Fornecedores Cadastrados</h2>
+                <select
+                  value={filtroEventoFornecedor}
+                  onChange={(e) => setFiltroEventoFornecedor(e.target.value)}
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                >
+                  <option value="todos">Todos os eventos ({fornecedores.length})</option>
+                  {eventos.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.nome}
+                    </option>
+                  ))}
+                  <option value="sem_evento">Sem evento vinculado</option>
+                </select>
+              </div>
+
+              {fornecedoresFiltrados.length === 0 ? (
+                <div className="bg-white p-10 rounded-xl border border-slate-200 text-center text-slate-500 text-sm">
+                  Nenhum fornecedor encontrado para este filtro.
+                </div>
+              ) : (
+                fornecedoresFiltrados.map((forn) => (
+                  <div
+                    key={forn.id}
+                    className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <h3 className="font-bold text-slate-900">{forn.nome}</h3>
+                        {forn.tipo && (
+                          <span className="text-[11px] uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
+                            {forn.tipo}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-1">
+                        {forn.eventos?.nome ? (
+                          <a
+                            href={`/eventos/${forn.evento_id}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-medium hover:underline"
+                          >
+                            <Calendar size={12} /> {forn.eventos.nome} (
+                            {dataISOParaBR(forn.eventos.data_evento)})
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">Sem evento vinculado</span>
+                        )}
+                        {forn.documento && <span>• Doc: {forn.documento}</span>}
+                        {forn.contato && <span>• {mascaraTelefone(forn.contato)}</span>}
+                      </div>
+
+                      {forn.observacoes && (
+                        <p className="text-xs text-slate-500 mt-1.5">{forn.observacoes}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => iniciarEdicaoFornecedor(forn)}
+                        title="Editar Fornecedor"
+                        className="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        onClick={() => excluirFornecedor(forn)}
+                        title="Excluir Fornecedor"
                         className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
                       >
                         <Trash2 size={16} />
