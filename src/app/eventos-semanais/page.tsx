@@ -201,6 +201,7 @@ function computeEventMetrics(event) {
 }
 
 function ConteudoEventosSemanais() {
+  const [userId, setUserId] = useState(null);
   const [storageKey, setStorageKey] = useState(null);
   const [events, setEvents] = useState([]);
   const [hydrated, setHydrated] = useState(false);
@@ -237,26 +238,43 @@ function ConteudoEventosSemanais() {
     async function carregarPorUsuario() {
       try {
         const { data } = await supabase.auth.getUser();
-        const userId = data?.user?.id;
+        const uidLogado = data?.user?.id;
 
-        if (!userId) {
+        if (!uidLogado) {
           setHydrated(true);
           return;
         }
 
-        const key = `fechaevento_pro_v1_data_${userId}`;
+        const key = `fechaevento_pro_v1_data_${uidLogado}`;
+        setUserId(uidLogado);
         setStorageKey(key);
 
-        const saved = localStorage.getItem(key);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            setEvents(parsed);
-            setActiveEventId(parsed[0]?.id || '');
-          }
+        // 1. Busca os dados salvos na nuvem (Supabase)
+        const { data: remoto, error } = await supabase
+          .from('eventos_semanais')
+          .select('dados')
+          .eq('user_id', uidLogado)
+          .maybeSingle();
+
+        if (!error && remoto && Array.isArray(remoto.dados) && remoto.dados.length > 0) {
+          setEvents(remoto.dados);
+          setActiveEventId(remoto.dados[0]?.id || '');
+          localStorage.setItem(key, JSON.stringify(remoto.dados));
         } else {
-          setEvents([]);
-          setActiveEventId('');
+          // 2. Se a nuvem estiver vazia, migra o que existir no aparelho atual
+          const savedLocal = localStorage.getItem(key);
+          if (savedLocal) {
+            const parsed = JSON.parse(savedLocal);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setEvents(parsed);
+              setActiveEventId(parsed[0]?.id || '');
+              await supabase.from('eventos_semanais').upsert({
+                user_id: uidLogado,
+                dados: parsed,
+                updated_at: new Date().toISOString(),
+              });
+            }
+          }
         }
       } catch (e) {
         console.error('Erro ao carregar dados do usuário:', e);
@@ -269,13 +287,29 @@ function ConteudoEventosSemanais() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated || !storageKey) return;
+    if (!hydrated || !userId || !storageKey) return;
+
+    // Salva localmente na hora
     try {
       localStorage.setItem(storageKey, JSON.stringify(events));
     } catch (e) {
       console.error('Erro ao salvar localStorage:', e);
     }
-  }, [events, hydrated, storageKey]);
+
+    // Salva no Supabase após 800ms sem digitar (evita excesso de requisições)
+    const timer = setTimeout(async () => {
+      const { error } = await supabase.from('eventos_semanais').upsert({
+        user_id: userId,
+        dados: events,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        console.error('Erro ao sincronizar com Supabase:', error);
+      }
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [events, hydrated, userId, storageKey]);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -1703,7 +1737,7 @@ function ConteudoEventosSemanais() {
         </nav>
 
         <div className="p-4 border-t border-slate-800">
-          <div className="text-[11px] text-center text-slate-500">Salvamento automático ativo</div>
+          <div className="text-[11px] text-center text-slate-500">Sincronização na nuvem ativa</div>
         </div>
       </aside>
 
