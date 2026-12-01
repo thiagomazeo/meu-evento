@@ -1,25 +1,22 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
 // Altere aqui o tempo de inatividade em minutos (ex: 15, 30, 60)
-const INACTIVITY_LIMIT_MINUTES = 0.5;
+const INACTIVITY_LIMIT_MINUTES = 30;
 const INACTIVITY_LIMIT_MS = INACTIVITY_LIMIT_MINUTES * 60 * 1000;
 const STORAGE_KEY = 'meu_evento_last_activity';
 
 export default function InactivityLogout() {
-  const pathname = usePathname();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLoggingOutRef = useRef(false);
 
   useEffect(() => {
-    // Não monitora se já estiver na tela de login
-    if (pathname === '/login') return;
+    const isLoginPage = () => window.location.pathname === '/login';
 
     const handleLogout = async () => {
-      if (isLoggingOutRef.current) return;
+      if (isLoggingOutRef.current || isLoginPage()) return;
 
       const { data } = await supabase.auth.getSession();
       if (!data?.session) return;
@@ -31,6 +28,8 @@ export default function InactivityLogout() {
     };
 
     const resetTimer = () => {
+      if (isLoginPage()) return;
+
       const now = Date.now();
       localStorage.setItem(STORAGE_KEY, String(now));
 
@@ -39,6 +38,8 @@ export default function InactivityLogout() {
     };
 
     const checkInactivity = () => {
+      if (isLoginPage()) return;
+
       const lastActivity = Number(localStorage.getItem(STORAGE_KEY) || Date.now());
       if (Date.now() - lastActivity >= INACTIVITY_LIMIT_MS) {
         handleLogout();
@@ -47,11 +48,9 @@ export default function InactivityLogout() {
       }
     };
 
-    // Eventos que indicam que o usuário está usando o sistema
     const events = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
     events.forEach((event) => window.addEventListener(event, resetTimer, { passive: true }));
 
-    // Verifica novamente se o usuário destravou o celular ou voltou para a aba
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         checkInactivity();
@@ -59,7 +58,6 @@ export default function InactivityLogout() {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Inicia o monitoramento
     checkInactivity();
 
     return () => {
@@ -67,7 +65,7 @@ export default function InactivityLogout() {
       events.forEach((event) => window.removeEventListener(event, resetTimer));
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [pathname]);
+  }, []);
 
   return null;
 }
