@@ -21,12 +21,12 @@ export async function POST(req: Request) {
       );
     }
 
-    // Limpa linhas só de vírgulas vazias para reduzir o tamanho enviado
+    // Limpa linhas vazias e limita o tamanho para a IA responder rápido
     const cleanedText = String(sheetsText)
       .split('\n')
       .filter((line) => line.replace(/[,;\s]/g, '').length > 0)
       .join('\n')
-      .slice(0, 120000);
+      .slice(0, 60000);
 
     const prompt = `
 Você é um especialista financeiro em fechamento de eventos.
@@ -97,7 +97,7 @@ ${cleanedText}
     let lastError = '';
     let result = null;
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -120,11 +120,9 @@ ${cleanedText}
 
       const errBody = await response.json().catch(() => null);
       lastError = errBody?.error?.message || `HTTP ${response.status}`;
-      console.error(`Tentativa ${attempt} falhou (${model}):`, lastError);
 
-      // Se for pico de demanda (503) ou limite temporário (429), aguarda e tenta de novo
-      if ((response.status === 503 || response.status === 429) && attempt < 3) {
-        await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+      if ((response.status === 503 || response.status === 429) && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
         continue;
       }
 

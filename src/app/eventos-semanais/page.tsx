@@ -320,9 +320,16 @@ function ConteudoEventosSemanais() {
         body: JSON.stringify({ sheetsText, fileName: file.name }),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.data) {
-        throw new Error(json.error || 'Erro ao analisar planilha');
+      const rawText = await res.text();
+      let json = null;
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        throw new Error('O servidor demorou para responder (timeout). Tente novamente ou suba uma planilha com menos abas.');
+      }
+
+      if (!res.ok || !json?.data) {
+        throw new Error(json?.error || 'Erro ao analisar planilha');
       }
 
       const d = json.data;
