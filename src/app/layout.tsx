@@ -1,33 +1,23 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
+import type { Metadata } from 'next';
+import './globals.css';
 import InactivityLogout from '@/components/InactivityLogout';
 
-export const instant = false;
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "MEU EVENTO — Gestão Profissional de Eventos",
-  description: "Sistema de gestão operacional e fechamento financeiro de eventos.",
+  title: 'MEU EVENTO — Gestão Profissional de Eventos',
+  description: 'Gestão financeira, contratos, fornecedores e fechamento semanal de eventos.',
+  icons: {
+    icon: '/icon.png',
+  },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html
-      lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
-      <body>
+    <html lang="pt-BR">
+      <body className="antialiased bg-slate-50 text-slate-900">
         <InactivityLogout />
         {children}
       </body>
