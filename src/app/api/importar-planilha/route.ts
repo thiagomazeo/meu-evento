@@ -15,7 +15,10 @@ export async function POST(req: Request) {
     const { sheetsText, fileName } = await req.json();
 
     if (!sheetsText) {
-      return NextResponse.json({ error: 'Conteúdo da planilha vazio.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Conteúdo da planilha vazio.' },
+        { status: 400 }
+      );
     }
 
     // Limpa linhas só de vírgulas vazias para reduzir o tamanho enviado
@@ -90,8 +93,8 @@ CONTEÚDO DA PLANILHA:
 ${cleanedText}
 `;
 
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-    let lastErrorDetail = '';
+    const models = ['gemini-3.0-flash', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+    const errors: string[] = [];
     let result = null;
 
     for (const model of models) {
@@ -116,14 +119,14 @@ ${cleanedText}
       }
 
       const errBody = await response.json().catch(() => null);
-      lastErrorDetail =
-        errBody?.error?.message || `HTTP ${response.status} (${model})`;
-      console.error(`Erro Gemini (${model}):`, lastErrorDetail);
+      const detail = errBody?.error?.message || `HTTP ${response.status}`;
+      errors.push(`${model}: ${detail}`);
+      console.error(`Erro Gemini (${model}):`, detail);
     }
 
     if (!result) {
       return NextResponse.json(
-        { error: `Erro na IA: ${lastErrorDetail}` },
+        { error: `Erro na IA: ${errors.join(' | ')}` },
         { status: 500 }
       );
     }
@@ -131,10 +134,17 @@ ${cleanedText}
     const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (!rawJson) {
-      return NextResponse.json({ error: 'A IA não retornou dados válidos.' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'A IA não retornou dados válidos.' },
+        { status: 500 }
+      );
     }
 
-    const cleanJson = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const cleanJson = rawJson
+      .replace(/^```json\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+
     const parsedData = JSON.parse(cleanJson);
     return NextResponse.json({ data: parsedData });
   } catch (error: any) {
