@@ -93,11 +93,11 @@ CONTEÚDO DA PLANILHA:
 ${cleanedText}
 `;
 
-    const models = ['gemini-3.0-flash', 'gemini-3.8-flash', 'gemini-2.5-flash'];
-    const errors: string[] = [];
+    const model = 'gemini-3.8-flash';
+    let lastError = '';
     let result = null;
 
-    for (const model of models) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -119,14 +119,25 @@ ${cleanedText}
       }
 
       const errBody = await response.json().catch(() => null);
-      const detail = errBody?.error?.message || `HTTP ${response.status}`;
-      errors.push(`${model}: ${detail}`);
-      console.error(`Erro Gemini (${model}):`, detail);
+      lastError = errBody?.error?.message || `HTTP ${response.status}`;
+      console.error(`Tentativa ${attempt} falhou (${model}):`, lastError);
+
+      // Se for pico de demanda (503) ou limite temporário (429), aguarda e tenta de novo
+      if ((response.status === 503 || response.status === 429) && attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+        continue;
+      }
+
+      break;
     }
 
     if (!result) {
       return NextResponse.json(
-        { error: `Erro na IA: ${errors.join(' | ')}` },
+        {
+          error: lastError.includes('high demand')
+            ? 'A IA está com alta demanda no momento. Aguarde alguns segundos e tente subir a planilha novamente.'
+            : `Erro na IA: ${lastError}`,
+        },
         { status: 500 }
       );
     }
