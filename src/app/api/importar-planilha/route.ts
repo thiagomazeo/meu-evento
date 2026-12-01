@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       return NextResponse.json(
         { error: 'GEMINI_API_KEY não configurada no servidor.' },
@@ -15,6 +17,13 @@ export async function POST(req: Request) {
     if (!sheetsText) {
       return NextResponse.json({ error: 'Conteúdo da planilha vazio.' }, { status: 400 });
     }
+
+    // Limpa linhas só de vírgulas vazias para reduzir o tamanho enviado
+    const cleanedText = String(sheetsText)
+      .split('\n')
+      .filter((line) => line.replace(/[,;\s]/g, '').length > 0)
+      .join('\n')
+      .slice(0, 120000);
 
     const prompt = `
 Você é um especialista financeiro em fechamento de eventos.
@@ -38,9 +47,9 @@ REGRAS IMPORTANTES:
 
 RETORNE APENAS UM JSON VÁLIDO exatamente com esta estrutura:
 {
-  "name": "string (nome do evento se identificado, senão vazio)",
+  "name": "string",
   "date": "YYYY-MM-DD ou vazio",
-  "venue": "string (local do evento se identificado, senão vazio)",
+  "venue": "string",
   "publicCount": 0,
   "dreInputs": {
     "centralEventos": 0,
@@ -78,41 +87,61 @@ RETORNE APENAS UM JSON VÁLIDO exatamente com esta estrutura:
 }
 
 CONTEÚDO DA PLANILHA:
-${sheetsText}
+${cleanedText}
 `;
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
-    );
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    let lastErrorDetail = '';
+    let result = null;
 
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error('Erro Gemini:', errText);
-      return NextResponse.json({ error: 'Falha ao analisar planilha com IA.' }, { status: 500 });
+    for (const model of models) {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+            },
+          }),
+        }
+      );
+
+      if (response.ok) {
+        result = await response.json();
+        break;
+      }
+
+      const errBody = await response.json().catch(() => null);
+      lastErrorDetail =
+        errBody?.error?.message || `HTTP ${response.status} (${model})`;
+      console.error(`Erro Gemini (${model}):`, lastErrorDetail);
     }
 
-    const result = await response.json();
+    if (!result) {
+      return NextResponse.json(
+        { error: `Erro na IA: ${lastErrorDetail}` },
+        { status: 500 }
+      );
+    }
+
     const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (!rawJson) {
       return NextResponse.json({ error: 'A IA não retornou dados válidos.' }, { status: 500 });
     }
 
-    const parsedData = JSON.parse(rawJson);
+    const cleanJson = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsedData = JSON.parse(cleanJson);
     return NextResponse.json({ data: parsedData });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erro na rota importar-planilha:', error);
-    return NextResponse.json({ error: 'Erro interno ao processar planilha.' }, { status: 500 });
+    return NextResponse.json(
+      { error: `Erro interno: ${error?.message || 'falha ao processar planilha'}` },
+      { status: 500 }
+    );
   }
 }
